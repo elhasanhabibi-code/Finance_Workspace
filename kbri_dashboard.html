@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>KBRI Addis Ababa — Financial Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.2/dist/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --accent: #3b82f6;
+    --accent2: #06b6d4;
+    --accent3: #8b5cf6;
+  }
+  * { font-family: 'DM Sans', sans-serif; }
+  .mono { font-family: 'DM Mono', monospace; }
+
+  /* Glassmorphism */
+  .glass {
+    background: rgba(255,255,255,0.07);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255,255,255,0.12);
+  }
+  .glass-light {
+    background: rgba(255,255,255,0.75);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(0,0,0,0.08);
+  }
+  .dark .glass { background: rgba(15,20,40,0.6); border-color: rgba(255,255,255,0.1); }
+  .dark .glass-light { background: rgba(15,20,40,0.85); border-color: rgba(255,255,255,0.12); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 5px; height: 5px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(100,120,200,0.3); border-radius: 10px; }
+
+  /* Gradient header */
+  .header-gradient {
+    background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 35%, #0c1445 65%, #0f172a 100%);
+  }
+  .dark .header-gradient { background: linear-gradient(135deg, #060a18 0%, #0f0c2e 40%, #080f2b 70%, #060a18 100%); }
+
+  /* KPI cards */
+  .kpi-card {
+    position: relative;
+    overflow: hidden;
+    border-radius: 16px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .kpi-card:hover { transform: translateY(-3px); box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+  .kpi-card::before {
+    content:'';
+    position:absolute; top:-40%; right:-20%;
+    width:160px; height:160px;
+    border-radius:50%;
+    background: rgba(255,255,255,0.05);
+    pointer-events:none;
+  }
+
+  /* Chart container */
+  .chart-wrap { position: relative; }
+
+  /* Table */
+  .tbl-row { transition: background 0.15s; }
+  .tbl-row:hover { background: rgba(59,130,246,0.08); }
+  .dark .tbl-row:hover { background: rgba(59,130,246,0.12); }
+
+  /* Badge */
+  .badge { padding: 2px 9px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+
+  /* Animate in */
+  @keyframes fadeUp { from { opacity:0; transform:translateY(18px);} to {opacity:1; transform:translateY(0);} }
+  .fade-up { animation: fadeUp 0.5s ease both; }
+  .fade-up-2 { animation: fadeUp 0.5s ease 0.1s both; }
+  .fade-up-3 { animation: fadeUp 0.5s ease 0.2s both; }
+
+  /* Light mode overrides */
+  html:not(.dark) body { background: #f0f4ff; color: #0f172a; }
+  html:not(.dark) .glass { background: rgba(255,255,255,0.72); border-color: rgba(0,0,0,0.07); }
+  html:not(.dark) .glass-light { background: rgba(255,255,255,0.9); border-color: rgba(0,0,0,0.08); }
+  html:not(.dark) .header-gradient { background: linear-gradient(135deg, #1e3a8a 0%, #312e81 40%, #1e3a8a 100%); }
+  html:not(.dark) .text-slate-200 { color: #1e293b; }
+  html:not(.dark) .text-slate-400 { color: #475569; }
+  html:not(.dark) .text-slate-300 { color: #334155; }
+  html:not(.dark) .border-white\/10 { border-color: rgba(0,0,0,0.08); }
+  html:not(.dark) .bg-white\/5 { background: rgba(0,0,0,0.03); }
+  html:not(.dark) .bg-white\/10 { background: rgba(0,0,0,0.05); }
+
+  /* Pagination */
+  .page-btn { min-width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; cursor:pointer; font-size:13px; transition: background 0.15s; }
+  .page-btn:hover { background: rgba(59,130,246,0.2); }
+  .page-btn.active { background: #3b82f6; color: white; }
+  .page-btn:disabled { opacity:0.35; cursor:default; }
+
+  /* Tooltip */
+  .tipcard { position:absolute; z-index:50; pointer-events:none; background: rgba(15,20,40,0.95); border: 1px solid rgba(255,255,255,0.12); border-radius:10px; padding:8px 12px; font-size:12px; white-space:nowrap; }
+
+  /* Progress bar */
+  .prog-bar { height:6px; border-radius:99px; background: rgba(255,255,255,0.08); overflow:hidden; }
+  .prog-fill { height:100%; border-radius:99px; transition: width 0.8s cubic-bezier(.4,0,.2,1); }
+
+  input[type=range] { accent-color: #3b82f6; }
+  select, input { outline: none; }
+  select:focus, input:focus { ring: 2px; ring-color: #3b82f6; }
+</style>
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: { extend: { colors: { accent: '#3b82f6' } } }
+}
+</script>
+</head>
+<body class="dark min-h-screen transition-colors duration-300" style="background:#0a0f1e; color:#e2e8f0;">
+
+<!-- ─── HEADER ─────────────────────────────────────── -->
+<header class="header-gradient sticky top-0 z-40 shadow-2xl">
+  <div class="max-w-screen-2xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-4">
+    <div class="flex items-center gap-3 fade-up">
+      <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:linear-gradient(135deg,#3b82f6,#8b5cf6)">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+      </div>
+      <div>
+        <div class="text-white font-semibold text-sm sm:text-base leading-tight">KBRI Addis Ababa</div>
+        <div class="text-blue-300 text-xs opacity-80">Financial Dashboard</div>
+      </div>
+    </div>
+
+    <!-- Date Range Filter -->
+    <div class="hidden md:flex items-center gap-2 text-xs text-slate-300">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      <input type="date" id="dateFrom" class="bg-white/10 border border-white/20 rounded-lg px-2 py-1 text-white text-xs focus:border-blue-400" value="2026-01-01"/>
+      <span>–</span>
+      <input type="date" id="dateTo" class="bg-white/10 border border-white/20 rounded-lg px-2 py-1 text-white text-xs focus:border-blue-400" value="2026-01-31"/>
+      <button onclick="applyDateFilter()" class="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1 rounded-lg text-xs transition">Apply</button>
+      <button onclick="resetDateFilter()" class="bg-white/10 hover:bg-white/20 text-white px-3 py-1 rounded-lg text-xs transition">Reset</button>
+    </div>
+
+    <div class="flex items-center gap-2 fade-up">
+      <button onclick="printReport()" title="Print" class="w-8 h-8 rounded-lg flex items-center justify-center bg-white/10 hover:bg-white/20 transition text-white">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      </button>
+      <button onclick="downloadPDF()" title="Download PDF" class="w-8 h-8 rounded-lg flex items-center justify-center bg-white/10 hover:bg-white/20 transition text-white">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      </button>
+      <button onclick="toggleTheme()" id="themeBtn" title="Toggle Theme" class="w-8 h-8 rounded-lg flex items-center justify-center bg-white/10 hover:bg-white/20 transition text-white">
+        <svg id="sunIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="hidden"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        <svg id="moonIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-screen-2xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+<!-- ─── KPI CARDS ──────────────────────────────────── -->
+<div id="kpiGrid" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-7 gap-3 fade-up-2"></div>
+
+<!-- ─── CHARTS ROW 1 ───────────────────────────────── -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-4 fade-up-3">
+  <!-- Cash Flow -->
+  <div class="lg:col-span-2 glass rounded-2xl p-4">
+    <div class="flex items-center justify-between mb-3">
+      <div>
+        <div class="text-sm font-semibold text-slate-200">Daily Cash Flow</div>
+        <div class="text-xs text-slate-400">Income vs Expense (Birr + Telebirr)</div>
+      </div>
+      <div class="flex gap-3 text-xs text-slate-400">
+        <span class="flex items-center gap-1"><span class="inline-block w-3 h-1 rounded bg-emerald-400"></span>Income</span>
+        <span class="flex items-center gap-1"><span class="inline-block w-3 h-1 rounded bg-rose-400"></span>Expense</span>
+      </div>
+    </div>
+    <div class="chart-wrap" style="height:220px"><canvas id="cashFlowChart"></canvas></div>
+  </div>
+  <!-- Expense by Program -->
+  <div class="glass rounded-2xl p-4">
+    <div class="text-sm font-semibold text-slate-200 mb-1">Expense by Program</div>
+    <div class="text-xs text-slate-400 mb-3">Operational only (excl. MU/PU)</div>
+    <div class="chart-wrap" style="height:180px"><canvas id="programChart"></canvas></div>
+    <div id="programLegend" class="mt-3 space-y-1"></div>
+  </div>
+</div>
+
+<!-- ─── CHARTS ROW 2 ───────────────────────────────── -->
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+  <!-- Currency Pie -->
+  <div class="glass rounded-2xl p-4">
+    <div class="text-sm font-semibold text-slate-200 mb-1">Expense by Currency</div>
+    <div class="text-xs text-slate-400 mb-3">Operational transactions</div>
+    <div class="chart-wrap" style="height:180px"><canvas id="currencyChart"></canvas></div>
+    <div id="currencyLegend" class="mt-3 space-y-1"></div>
+  </div>
+  <!-- Top 5 Categories -->
+  <div class="glass rounded-2xl p-4">
+    <div class="text-sm font-semibold text-slate-200 mb-3">Top Expense Categories</div>
+    <div id="top5List" class="space-y-3"></div>
+  </div>
+  <!-- Summary Stats -->
+  <div class="glass rounded-2xl p-4 space-y-3">
+    <div class="text-sm font-semibold text-slate-200 mb-1">Quick Stats</div>
+    <div id="quickStats" class="space-y-2"></div>
+  </div>
+</div>
+
+<!-- ─── TRANSACTION TABLE ──────────────────────────── -->
+<div class="glass rounded-2xl p-4 fade-up-3">
+  <!-- Controls -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+    <div class="text-sm font-semibold text-slate-200">Transaction Ledger
+      <span id="txCount" class="ml-2 badge bg-blue-500/20 text-blue-300">0</span>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <input type="text" id="searchInput" placeholder="Search…" oninput="filterTable()" class="bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 text-sm text-slate-200 placeholder-slate-500 w-40 focus:border-blue-400"/>
+      <select id="progFilter" onchange="filterTable()" class="bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 text-sm text-slate-200 focus:border-blue-400">
+        <option value="">All Programs</option>
+      </select>
+      <select id="currFilter" onchange="filterTable()" class="bg-white/5 border border-white/10 rounded-xl px-3 py-1.5 text-sm text-slate-200 focus:border-blue-400">
+        <option value="">All Currencies</option>
+        <option>Cash Birr</option><option>Telebirr</option><option>Cash USD</option>
+      </select>
+      <button onclick="exportCSV()" class="flex items-center gap-1 bg-emerald-600/80 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-xl text-xs font-medium transition">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        CSV
+      </button>
+    </div>
+  </div>
+
+  <!-- Table -->
+  <div class="overflow-x-auto rounded-xl">
+    <table class="w-full text-sm" style="min-width:800px">
+      <thead>
+        <tr class="border-b border-white/10">
+          <th class="text-left py-2 px-3 text-xs text-slate-400 font-medium cursor-pointer hover:text-blue-300" onclick="sortBy('date')">Date <span id="sort_date"></span></th>
+          <th class="text-left py-2 px-3 text-xs text-slate-400 font-medium cursor-pointer hover:text-blue-300" onclick="sortBy('program')">Program</th>
+          <th class="text-left py-2 px-3 text-xs text-slate-400 font-medium hidden lg:table-cell">Output</th>
+          <th class="text-left py-2 px-3 text-xs text-slate-400 font-medium">Currency</th>
+          <th class="text-right py-2 px-3 text-xs text-slate-400 font-medium cursor-pointer hover:text-blue-300" onclick="sortBy('income')">Income</th>
+          <th class="text-right py-2 px-3 text-xs text-slate-400 font-medium cursor-pointer hover:text-blue-300" onclick="sortBy('expense')">Expense</th>
+          <th class="text-left py-2 px-3 text-xs text-slate-400 font-medium hidden md:table-cell">Description</th>
+        </tr>
+      </thead>
+      <tbody id="txBody"></tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  <div class="flex items-center justify-between mt-4 text-xs text-slate-400">
+    <span id="paginInfo">Showing 1–25 of 0</span>
+    <div id="paginBtns" class="flex gap-1"></div>
+  </div>
+</div>
+
+<!-- ─── TOP 10 LARGEST TRANSACTIONS ───────────────── -->
+<div class="glass rounded-2xl p-4">
+  <div class="text-sm font-semibold text-slate-200 mb-3">Top 10 Largest Transactions</div>
+  <div id="top10List" class="overflow-x-auto">
+    <table class="w-full text-xs" style="min-width:600px">
+      <thead><tr class="border-b border-white/10">
+        <th class="text-left py-2 px-3 text-slate-400 font-medium">Date</th>
+        <th class="text-left py-2 px-3 text-slate-400 font-medium">Program</th>
+        <th class="text-left py-2 px-3 text-slate-400 font-medium">Currency</th>
+        <th class="text-right py-2 px-3 text-slate-400 font-medium">Amount</th>
+        <th class="text-left py-2 px-3 text-slate-400 font-medium">Description</th>
+      </tr></thead>
+      <tbody id="top10Body"></tbody>
+    </table>
+  </div>
+</div>
+
+</main>
+
+<!-- ─── FOOTER ─────────────────────────────────────── -->
+<footer class="mt-8 border-t border-white/10 py-5 text-center text-xs text-slate-500">
+  <p class="font-medium text-slate-400">KBRI Addis Ababa Financial Management Dashboard</p>
+  <p class="mt-0.5">Generated Automatically from Transaction Records &nbsp;·&nbsp; Januari 2026</p>
+</footer>
+
+<script>
+// ─────────────────────────────────────────────────────
+//  DATA
+// ─────────────────────────────────────────────────────
+const transactions = [
+  // Opening Balances
+  {date:"2026-01-01",program:"Saldo Awal",output:"Saldo Awal",currency:"Cash Birr",income:745509.87,expense:0,desc:"Sisa Saldo 31 Desember 2025"},
+  {date:"2026-01-01",program:"Saldo Awal",output:"Saldo Awal",currency:"Telebirr",income:4008.12,expense:0,desc:"Sisa Saldo 31 Desember 2025"},
+  {date:"2026-01-01",program:"Saldo Awal",output:"Saldo Awal",currency:"Cash USD",income:17411.00,expense:0,desc:"Sisa Saldo 31 Desember 2025"},
+  // Jan 1
+  {date:"2026-01-01",program:"EBA",output:"EBA 000189",currency:"Cash Birr",income:0,expense:12500,desc:"Biaya BBM Kendis CD 35-016"},
+  // Jan 5
+  {date:"2026-01-05",program:"EBA",output:"EBA 000155",currency:"Cash Birr",income:0,expense:500,desc:"Biaya Pembayaran Lembur THL - Aregay Kidane"},
+  {date:"2026-01-05",program:"EBA",output:"EBA 000189",currency:"Cash Birr",income:0,expense:8000,desc:"Biaya BBM Kendis CD 35-010"},
+  {date:"2026-01-05",program:"EBA",output:"EBA 000189",currency:"Cash Birr",income:0,expense:12300,desc:"Biaya BBM Kendis CD 35-006"},
+  {date:"2026-01-05",program:"EBA",output:"EBA 000189",currency:"Cash Birr",income:0,expense:11000,desc:"Biaya BBM Kendis CD 35-017"},
+  {date:"2026-01-05",program:"EBA",output:"EBA 000189",currency:"Cash Birr",income:0,expense:11500,desc:"Biaya BBM Kendis CD 35-013"},
+  {date:"2026-01-05",program:"EBA",output:"EBA 000189",currency:"Cash Birr",income:0,expense:11000,desc:"Biaya BBM Kendis CD 35-014"},
+  {date:"2026-01-05",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:2006,desc:"Biaya Cuci Kendis CD 35-014"},
+  {date:"2026-01-05",program:"EBA",output:"EBA 000189",currency:"Cash Birr",income:0,expense:10015,desc:"Biaya Cuci Kendis CD 35-007"},
+  {date:"2026-01-05",program:"EBA",output:"EBA 000189",currency:"Cash Birr",income:0,expense:10015,desc:"Biaya Cuci Kendis CD 35-007"},
+  {date:"2026-01-05",program:"EBA",output:"EBA 000184",currency:"Cash Birr",income:0,expense:113011.50,desc:"Biaya Pembayaran Micky Garden - Januari"},
+  // Jan 6
+  {date:"2026-01-06",program:"EBA",output:"EBA 000170",currency:"Telebirr",income:0,expense:1830,desc:"Biaya Internet Kantor"},
+  {date:"2026-01-06",program:"EBA",output:"EBA 000189",currency:"Cash Birr",income:0,expense:7000,desc:"Biaya BBM Kendis CD 35-001"},
+  {date:"2026-01-06",program:"EBA",output:"EBA 000189",currency:"Cash Birr",income:0,expense:7600,desc:"Biaya BBM Kendis CD 35-003"},
+  {date:"2026-01-06",program:"EBA",output:"EBA 000157",currency:"Cash Birr",income:0,expense:17874.97,desc:"Biaya Pembelian Gas Elpiji Wisma"},
+  {date:"2026-01-06",program:"EBA",output:"EBA 000170",currency:"Cash Birr",income:0,expense:1830,desc:"Biaya Internet Kantor"},
+  // Jan 8
+  {date:"2026-01-08",program:"EBA",output:"EBA 000155",currency:"Cash Birr",income:0,expense:155525,desc:"Biaya Bonus THL Hari Raya Genna"},
+  {date:"2026-01-08",program:"EBA",output:"EBA 000151",currency:"Cash USD",income:0,expense:1700,desc:"Biaya TPLN HS Januari"},
+  {date:"2026-01-08",program:"EBA",output:"EBA 000203",currency:"Cash USD",income:0,expense:5687.40,desc:"Biaya Kompensasi LS Januari"},
+  {date:"2026-01-08",program:"PU",output:"PU USD ke VS",currency:"Cash USD",income:0,expense:5000,desc:"PU Kas USD ke Kas VS $5000"},
+  {date:"2026-01-08",program:"PU",output:"PU USD ke VS",currency:"Cash Birr",income:793043,expense:0,desc:"PU Kas USD ke Kas VS $5000"},
+  // Jan 9
+  {date:"2026-01-09",program:"EBA",output:"EBA 000189",currency:"Cash Birr",income:0,expense:8000,desc:"Biaya BBM Kendis CD 35-007"},
+  {date:"2026-01-09",program:"MU",output:"MU Kas ke Telebirr",currency:"Cash Birr",income:0,expense:50000,desc:"MU dari Kas ke Telebirr"},
+  {date:"2026-01-09",program:"MU",output:"MU Kas ke Telebirr",currency:"Telebirr",income:50000,expense:0,desc:"MU dari Kas ke Telebirr"},
+  {date:"2026-01-09",program:"EBA",output:"EBA 000189",currency:"Cash Birr",income:0,expense:11500,desc:"Biaya BBM Kendis CD 35-004"},
+  {date:"2026-01-09",program:"EBA",output:"EBA 000170",currency:"Telebirr",income:0,expense:1830,desc:"Biaya Internet Kantor"},
+  {date:"2026-01-09",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:15000,desc:"Biaya Pembelian Frame Photo"},
+  {date:"2026-01-09",program:"EBA",output:"EBA 000168",currency:"Cash Birr",income:0,expense:2255.97,desc:"Biaya Pembelian ATK - 5 Pcs Gunting"},
+  {date:"2026-01-09",program:"EBA",output:"EBA 000157",currency:"Cash Birr",income:0,expense:2301.15,desc:"Biaya Pembelian Frame Photo"},
+  {date:"2026-01-09",program:"EBA",output:"EBA 000155",currency:"Cash Birr",income:0,expense:300,desc:"Biaya Pembayaran Lembur THL - Aregay Kidane"},
+  {date:"2026-01-09",program:"EBA",output:"EBA 000155",currency:"Cash Birr",income:0,expense:500,desc:"Biaya Pembayaran Lembur THL - Aregay Kidane"},
+  // Jan 10
+  {date:"2026-01-10",program:"AEH",output:"AEH 000030",currency:"Cash Birr",income:0,expense:50008,desc:"Biaya Pembelian Backdrop Portable"},
+  {date:"2026-01-10",program:"EBA",output:"EBA 000168",currency:"Cash Birr",income:0,expense:1406,desc:"Biaya Pembelian ATK - Flipchart"},
+  {date:"2026-01-10",program:"EBA",output:"EBA 000168",currency:"Cash Birr",income:0,expense:6015,desc:"Biaya Pembelian ATK - 3 Divider Socket"},
+  {date:"2026-01-10",program:"EBA",output:"EBA 000159",currency:"Cash Birr",income:0,expense:16321,desc:"Biaya Rapat All Staff"},
+  {date:"2026-01-10",program:"EBA",output:"EBA 000157",currency:"Cash Birr",income:0,expense:23003.45,desc:"Biaya Pembelian Frame Photo"},
+  {date:"2026-01-10",program:"EBA",output:"EBA 000159",currency:"Cash Birr",income:0,expense:2308,desc:"Biaya Rapat All Staff"},
+  // Jan 11
+  {date:"2026-01-11",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:4567,desc:"Biaya BBM Kendis CD 35-019"},
+  // Jan 12
+  {date:"2026-01-12",program:"MU",output:"MU Kas ke Telebirr",currency:"Cash Birr",income:0,expense:9250,desc:"MU dari Kas ke Telebirr"},
+  {date:"2026-01-12",program:"MU",output:"MU Kas ke Telebirr",currency:"Telebirr",income:9250,expense:0,desc:"MU dari Kas ke Telebirr"},
+  {date:"2026-01-12",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:6508,desc:"Biaya Pembelian Vas Bunga untuk Keperluan Kantor"},
+  {date:"2026-01-12",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:6000,desc:"Biaya BBM Kendis CD 35-014"},
+  {date:"2026-01-12",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:8500,desc:"Biaya BBM Kendis CD 35-016"},
+  {date:"2026-01-12",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:806,desc:"Biaya Balancing Ban Mobil CD 35-007"},
+  {date:"2026-01-12",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:1606,desc:"Biaya Pembelian Vas Bunga untuk Keperluan Kantor"},
+  {date:"2026-01-12",program:"AEC",output:"AEH 000047",currency:"Cash Birr",income:0,expense:3000,desc:"Biaya Visa Djibouti Staff"},
+  {date:"2026-01-12",program:"AEC",output:"AEH 000047",currency:"Cash Birr",income:0,expense:176439,desc:"Biaya Tiket Bisnis Perjaldis Djibouti dalam rangka BPKH"},
+  {date:"2026-01-12",program:"AEC",output:"AEH 000047",currency:"Cash Birr",income:0,expense:101478,desc:"Biaya Tiket Ekonomi Perjaldis Djibouti dalam rangka BPKH"},
+  {date:"2026-01-12",program:"AEC",output:"AEH 000047",currency:"Cash Birr",income:0,expense:101478,desc:"Biaya Tiket Ekonomi Perjaldis Djibouti dalam rangka BPKH"},
+  {date:"2026-01-12",program:"AEC",output:"AEH 000047",currency:"Cash Birr",income:0,expense:4640,desc:"Biaya Premium Seat Duta Besar"},
+  // Jan 13
+  {date:"2026-01-13",program:"EBA",output:"EBA 000159",currency:"Telebirr",income:0,expense:5885,desc:"Biaya Rapat All Staff"},
+  {date:"2026-01-13",program:"EBA",output:"EBA 000184",currency:"Cash Birr",income:0,expense:10000,desc:"Biaya Pemeliharaan CCTV"},
+  // Jan 14
+  {date:"2026-01-14",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:7600,desc:"Biaya BBM Kendis CD 35-003"},
+  {date:"2026-01-14",program:"EBA",output:"EBA 000155",currency:"Cash Birr",income:0,expense:800,desc:"Biaya Pembayaran Lembur THL - Aregay Kidane"},
+  // Jan 15
+  {date:"2026-01-15",program:"EBA",output:"EBA 000155",currency:"Cash Birr",income:0,expense:600,desc:"Biaya Pembayaran Lembur THL - Aregay Kidane"},
+  {date:"2026-01-15",program:"EBA",output:"EBA 000157",currency:"Cash Birr",income:0,expense:14700.02,desc:"Biaya Pembelian Keperluan Kantor"},
+  // Jan 16
+  {date:"2026-01-16",program:"PU",output:"PU USD ke Telebirr",currency:"Cash USD",income:0,expense:3000,desc:"PU dari Kas USD ke Kas Perwakilan VS"},
+  {date:"2026-01-16",program:"PU",output:"PU USD ke Telebirr",currency:"Telebirr",income:475825,expense:0,desc:"PU dari Kas USD ke Kas Perwakilan VS"},
+  // Jan 17
+  {date:"2026-01-17",program:"EBA",output:"EBA 000159",currency:"Cash Birr",income:0,expense:2660,desc:"Biaya Konsumsi Rapat Internal"},
+  {date:"2026-01-17",program:"EBA",output:"EBA 000157",currency:"Cash Birr",income:0,expense:900,desc:"Biaya Pembelian 2pcs Galon"},
+  {date:"2026-01-17",program:"EBA",output:"EBA 000157",currency:"Cash Birr",income:0,expense:6000.13,desc:"Biaya Pembelian Gantungan Kunci"},
+  {date:"2026-01-17",program:"EBA",output:"EBA 000157",currency:"Cash Birr",income:0,expense:999.98,desc:"Biaya Pembelian Karet Gelang"},
+  // Jan 19
+  {date:"2026-01-19",program:"EBA",output:"EBA 000155",currency:"Cash Birr",income:0,expense:1100,desc:"Biaya Pembayaran Lembur THL - Chale Fenta"},
+  {date:"2026-01-19",program:"EBA",output:"EBA 000155",currency:"Cash Birr",income:0,expense:1100,desc:"Biaya Pembayaran Lembur THL - Chale Fenta"},
+  {date:"2026-01-19",program:"EBA",output:"EBA 000155",currency:"Cash Birr",income:0,expense:1100,desc:"Biaya Pembayaran Lembur THL - Belachew Gelaw"},
+  {date:"2026-01-19",program:"EBA",output:"EBA 000155",currency:"Cash Birr",income:0,expense:1100,desc:"Biaya Pembayaran Lembur THL - Belachew Gelaw"},
+  // Jan 20
+  {date:"2026-01-20",program:"EBA",output:"EBA 000159",currency:"Telebirr",income:0,expense:2909,desc:"Biaya Rapat All Staff"},
+  {date:"2026-01-20",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:5022,desc:"Biaya BBM Kendis CD 35-019"},
+  {date:"2026-01-20",program:"EBA",output:"EBA 000159",currency:"Telebirr",income:0,expense:27615,desc:"Biaya Rapat All Staff"},
+  // Jan 21
+  {date:"2026-01-21",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:9000,desc:"Biaya BBM Kendis CD 35-016"},
+  {date:"2026-01-21",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:12500,desc:"Biaya BBM Kendis CD 35-004"},
+  {date:"2026-01-21",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:6300,desc:"Biaya BBM Kendis CD 35-001"},
+  {date:"2026-01-21",program:"QAA",output:"QAA 000146",currency:"Telebirr",income:0,expense:4830,desc:"Biaya Pembelian Obat untuk WNI Bermasalah"},
+  {date:"2026-01-21",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:59915,desc:"Biaya Pemeliharaan dan Pemasangan AC"},
+  // Jan 22
+  {date:"2026-01-22",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:4856,desc:"Biaya Pembelian Keran Air dan Selang"},
+  // Jan 23
+  {date:"2026-01-23",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:13475.01,desc:"Biaya Pembelian Keperluan Kantor"},
+  {date:"2026-01-23",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:6700,desc:"Biaya BBM Kendis CD 35-003"},
+  {date:"2026-01-23",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:6000,desc:"Biaya BBM Kendis CD 35-014"},
+  {date:"2026-01-23",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:138158,desc:"Biaya BBM Generator Kantor dan Wisma"},
+  {date:"2026-01-23",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:8007.98,desc:"Biaya Pembelian Nametag untuk Tamu"},
+  {date:"2026-01-23",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:4006,desc:"Biaya Pembelian SD Card CCTV"},
+  {date:"2026-01-23",program:"EBA",output:"EBA 000189",currency:"Cash Birr",income:0,expense:2200,desc:"Biaya Pembelian Oli Mesin Pemotong Rumput"},
+  {date:"2026-01-23",program:"EBA",output:"EBA 000189",currency:"Cash Birr",income:0,expense:3900,desc:"Biaya Pembelian BBM Mesin Pemotong Rumput"},
+  // Jan 25
+  {date:"2026-01-25",program:"AEH",output:"AEH 000030",currency:"Telebirr",income:0,expense:7715,desc:"Biaya Percetakan Buku Menu dll"},
+  {date:"2026-01-25",program:"AEH",output:"AEH 000030",currency:"Telebirr",income:0,expense:28015,desc:"Biaya Percetakan Bookleet"},
+  // Jan 26
+  {date:"2026-01-26",program:"AEH",output:"AEH 000030",currency:"Telebirr",income:0,expense:50008,desc:"Biaya Pembelian Backdrop Portable"},
+  {date:"2026-01-26",program:"PU",output:"PU Bank Rutin ke Kas",currency:"Cash Birr",income:242573.76,expense:0,desc:"PU dari Bank Rutin 2 USD ke Kas"},
+  {date:"2026-01-26",program:"EBA",output:"EBA 000174",currency:"Cash Birr",income:0,expense:242573.76,desc:"Biaya Deposit FSR HS ARM"},
+  {date:"2026-01-26",program:"EBA",output:"EBA 000155",currency:"Cash Birr",income:0,expense:133525,desc:"Biaya Gaji THL Bulan Januari"},
+  {date:"2026-01-26",program:"EBA",output:"EBA 000189",currency:"Cash Birr",income:0,expense:2500,desc:"Biaya BBM THL - Aregay Kidane"},
+  {date:"2026-01-26",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:17415,desc:"Biaya Pembelian Switch Port"},
+  {date:"2026-01-26",program:"EBA",output:"EBA 000157",currency:"Cash Birr",income:0,expense:62741.10,desc:"Biaya Pembelian Bahan Kebersihan"},
+  {date:"2026-01-26",program:"EBA",output:"EBA 000157",currency:"Cash Birr",income:0,expense:14852.25,desc:"Biaya Pembelian Air Mineral dan Galon Kantor"},
+  {date:"2026-01-26",program:"PU",output:"PU Bank ke Telebirr",currency:"Telebirr",income:750000,expense:0,desc:"PU dari Bank Rutin 2 USD ke Telebirr"},
+  {date:"2026-01-26",program:"MU",output:"MU Telebirr ke Kas",currency:"Telebirr",income:0,expense:63015,desc:"MU dari Telebirr ke Kas"},
+  {date:"2026-01-26",program:"MU",output:"MU Telebirr ke Kas",currency:"Cash Birr",income:63015,expense:0,desc:"MU dari Telebirr ke Kas"},
+  // Jan 27
+  {date:"2026-01-27",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:12000,desc:"Biaya BBM Kendis CD 35-010"},
+  {date:"2026-01-27",program:"EBA",output:"EBA 000155",currency:"Cash Birr",income:0,expense:1000,desc:"Biaya Pembayaran Lembur THL - Almaz Neguse"},
+  {date:"2026-01-27",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:8258.50,desc:"Biaya Keperluan Kantor dan Wisma (Gastro)"},
+  {date:"2026-01-27",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:1432.19,desc:"Biaya Keperluan Kantor dan Wisma (Gastro)"},
+  {date:"2026-01-27",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:6008,desc:"Biaya Keperluan Kantor dan Wisma (Gastro)"},
+  {date:"2026-01-27",program:"EBA",output:"EBA 000155",currency:"Cash Birr",income:0,expense:1000,desc:"Biaya Pembayaran Lembur THL - Senedu"},
+  {date:"2026-01-27",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:6160,desc:"Biaya Keperluan Kantor dan Wisma"},
+  // Jan 28
+  {date:"2026-01-28",program:"AEH",output:"AEH 000030",currency:"Cash Birr",income:0,expense:56980,desc:"Biaya Keperluan Belanja Bahan Gastrodiplomacy"},
+  {date:"2026-01-28",program:"AEH",output:"AEH 000030",currency:"Cash Birr",income:0,expense:16755.01,desc:"Biaya Keperluan Belanja Bahan Gastrodiplomacy"},
+  {date:"2026-01-28",program:"EBA",output:"EBA 000155",currency:"Cash Birr",income:0,expense:500,desc:"Biaya Pembayaran Lembur THL - Aregay Kidane"},
+  {date:"2026-01-28",program:"EBA",output:"EBA 000167",currency:"Cash Birr",income:0,expense:90,desc:"Biaya Parkir Bandara"},
+  {date:"2026-01-28",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:29915,desc:"Biaya Pemeliharaan AC Kantor"},
+  {date:"2026-01-28",program:"PU",output:"PU Bank ke Telebirr",currency:"Telebirr",income:250000,expense:0,desc:"PU dari Bank Rutin 2 USD ke Telebirr"},
+  {date:"2026-01-28",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:4906,desc:"Biaya Keperluan Kantor"},
+  {date:"2026-01-28",program:"AEH",output:"AEH 000030",currency:"Telebirr",income:0,expense:38050,desc:"Biaya Banner dalam rangka Gastrodiplomacy"},
+  {date:"2026-01-28",program:"QAA",output:"QAA 000146",currency:"Telebirr",income:0,expense:8984.41,desc:"Biaya Keperluan WNI Bermasalah"},
+  // Jan 29
+  {date:"2026-01-29",program:"AEH",output:"AEH 000030",currency:"Telebirr",income:0,expense:13788,desc:"Biaya Pembelian ATK Gastrodiplomacy"},
+  {date:"2026-01-29",program:"AEH",output:"AEH 000030",currency:"Telebirr",income:0,expense:1532,desc:"Biaya Keperluan Acara Gastrodiplomacy"},
+  {date:"2026-01-29",program:"EBA",output:"EBA 000184",currency:"Telebirr",income:0,expense:1609,desc:"Biaya Pembelian Pestisida"},
+  {date:"2026-01-29",program:"EBA",output:"EBA 000173",currency:"Telebirr",income:0,expense:9622.53,desc:"Biaya Langganan DSTV 1"},
+  {date:"2026-01-29",program:"EBA",output:"EBA 000173",currency:"Telebirr",income:0,expense:7917.77,desc:"Biaya Langganan DSTV 2"},
+  {date:"2026-01-29",program:"EBA",output:"EBA 000173",currency:"Telebirr",income:0,expense:3306.34,desc:"Biaya Langganan DSTV 3"},
+  {date:"2026-01-29",program:"EBA",output:"EBA 000158",currency:"Telebirr",income:0,expense:535.27,desc:"Biaya Telepon Home Staff"},
+  {date:"2026-01-29",program:"EBA",output:"EBA 000158",currency:"Telebirr",income:0,expense:458.85,desc:"Biaya Telepon Home Staff"},
+  {date:"2026-01-29",program:"EBA",output:"EBA 000184",currency:"Telebirr",income:0,expense:1606,desc:"Biaya Pembelian Pestisida"},
+  {date:"2026-01-29",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:11500,desc:"Biaya BBM Kendis CD 35-004"},
+  {date:"2026-01-29",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:8900,desc:"Biaya BBM Kendis CD 35-016"},
+  {date:"2026-01-29",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:6308,desc:"Biaya Coolant Kendaraan Dinas"},
+  {date:"2026-01-29",program:"AEH",output:"AEH 000032",currency:"Telebirr",income:0,expense:59015,desc:"Biaya Dokumentasi Kegiatan Gastrodiplomacy"},
+  {date:"2026-01-29",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:5000,desc:"Biaya BBM Kendis CD 35-019"},
+  {date:"2026-01-29",program:"AEH",output:"AEH 000030",currency:"Telebirr",income:0,expense:2806,desc:"Biaya Konsumsi Panitia Gastrodiplomacy"},
+  // Jan 30
+  {date:"2026-01-30",program:"AEH",output:"AEH 000030",currency:"Telebirr",income:0,expense:10088,desc:"Biaya Konsumsi Panitia Gastrodiplomacy"},
+  {date:"2026-01-30",program:"AEH",output:"AEH 000030",currency:"Telebirr",income:0,expense:3009,desc:"Biaya Tips Kegiatan Gastrodiplomacy"},
+  {date:"2026-01-30",program:"AEH",output:"AEH 000030",currency:"Telebirr",income:0,expense:18298.23,desc:"Biaya Konsumsi Panitia Gastrodiplomacy"},
+  {date:"2026-01-30",program:"EBA",output:"EBA 000184",currency:"Telebirr",income:0,expense:32239,desc:"Biaya Pemeliharaan Jaringan"},
+  // Jan 31
+  {date:"2026-01-31",program:"EBA",output:"EBA 000189",currency:"Telebirr",income:0,expense:60008,desc:"Biaya Perbaikan Pintu Kendis CD 35-008"},
+  {date:"2026-01-31",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:12549.26,desc:"Biaya Keperluan Kantor"},
+  {date:"2026-01-31",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:21940.01,desc:"Biaya Keperluan Kantor"},
+  {date:"2026-01-31",program:"EBA",output:"EBA 000157",currency:"Telebirr",income:0,expense:804,desc:"Biaya Keperluan Kantor"},
+  {date:"2026-01-31",program:"EBA",output:"EBA 000159",currency:"Telebirr",income:0,expense:13007.98,desc:"Biaya Konsumsi Kedatangan HS Baru"},
+  {date:"2026-01-31",program:"EBA",output:"EBA 000155",currency:"Cash Birr",income:0,expense:500,desc:"Biaya Pembayaran Lembur THL - Aregay Kidane"},
+  {date:"2026-01-31",program:"PNBP",output:"Pendapatan Visa Non-Wisata",currency:"Cash USD",income:1375,expense:0,desc:"Pendapatan Visa Non Wisata"},
+  {date:"2026-01-31",program:"PNBP",output:"Pendapatan Visa Wisata",currency:"Cash USD",income:390,expense:0,desc:"Pendapatan Visa Wisata"},
+  {date:"2026-01-31",program:"PNBP",output:"Pendapatan Paspor",currency:"Cash USD",income:50,expense:0,desc:"Pendapatan Paspor"},
+];
+
+// ─────────────────────────────────────────────────────
+//  HELPERS
+// ─────────────────────────────────────────────────────
+const INTERNAL = ["MU","PU","Saldo Awal"];
+const isInternal = t => INTERNAL.includes(t.program);
+
+const fmtBirr = n => 'ETB ' + n.toLocaleString('id-ID', {minimumFractionDigits:2, maximumFractionDigits:2});
+const fmtUSD  = n => '$ ' + n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
+const fmtNum  = (n, cur) => cur === 'Cash USD' ? fmtUSD(n) : fmtBirr(n);
+
+const programColors = {
+  EBA:'#3b82f6', AEH:'#a855f7', AEC:'#f59e0b', QAA:'#10b981', PNBP:'#06b6d4', MU:'#6b7280', PU:'#ef4444', 'Saldo Awal':'#64748b'
+};
+const programLabels = {
+  EBA:'Layanan Perkantoran', AEH:'Promosi & Diplomasi', AEC:'Kerja Sama', QAA:'Pelindungan WNI', PNBP:'Pendapatan Negara', MU:'Mutasi', PU:'Penukaran Uang'
+};
+
+// Filtered data state
+let activeData = [...transactions];
+let filteredRows = [...transactions];
+let currentPage = 1;
+const PAGE_SIZE = 25;
+let sortField = 'date', sortDir = 1;
+
+// ─────────────────────────────────────────────────────
+//  KPI COMPUTATION
+// ─────────────────────────────────────────────────────
+function computeKPIs(data) {
+  let totalIncome = 0, totalExpense = 0;
+  let birrIn = 0, birrOut = 0, tbIn = 0, tbOut = 0, usdIn = 0, usdOut = 0;
+  let txCount = 0;
+
+  data.forEach(t => {
+    totalIncome += t.income;
+    totalExpense += t.expense;
+    if (t.currency === 'Cash Birr') { birrIn += t.income; birrOut += t.expense; }
+    if (t.currency === 'Telebirr')  { tbIn += t.income; tbOut += t.expense; }
+    if (t.currency === 'Cash USD')  { usdIn += t.income; usdOut += t.expense; }
+    txCount++;
+  });
+  return {
+    totalIncome, totalExpense, net: totalIncome - totalExpense,
+    birrBal: birrIn - birrOut, tbBal: tbIn - tbOut, usdBal: usdIn - usdOut, txCount
+  };
+}
+
+function renderKPIs(data) {
+  const k = computeKPIs(data);
+  const cards = [
+    { label:'Total Income',       val: fmtBirr(k.totalIncome), icon:'↑', color:'from-emerald-500/20 to-emerald-600/10', tc:'text-emerald-400', border:'border-emerald-500/20' },
+    { label:'Total Expense',      val: fmtBirr(k.totalExpense), icon:'↓', color:'from-rose-500/20 to-rose-600/10', tc:'text-rose-400', border:'border-rose-500/20' },
+    { label:'Net Balance',        val: fmtBirr(k.net), icon:'≈', color: k.net>=0?'from-blue-500/20 to-blue-600/10':'from-orange-500/20 to-orange-600/10', tc: k.net>=0?'text-blue-400':'text-orange-400', border: k.net>=0?'border-blue-500/20':'border-orange-500/20' },
+    { label:'Cash Birr Balance',  val: fmtBirr(k.birrBal), icon:'₿', color:'from-yellow-500/20 to-yellow-600/10', tc:'text-yellow-400', border:'border-yellow-500/20' },
+    { label:'Telebirr Balance',   val: fmtBirr(k.tbBal), icon:'T', color:'from-cyan-500/20 to-cyan-600/10', tc:'text-cyan-400', border:'border-cyan-500/20' },
+    { label:'Cash USD Balance',   val: fmtUSD(k.usdBal), icon:'$', color:'from-purple-500/20 to-purple-600/10', tc:'text-purple-400', border:'border-purple-500/20' },
+    { label:'Transactions',       val: k.txCount.toLocaleString(), icon:'#', color:'from-slate-500/20 to-slate-600/10', tc:'text-slate-300', border:'border-slate-500/20' },
+  ];
+  const grid = document.getElementById('kpiGrid');
+  grid.innerHTML = cards.map(c => `
+    <div class="kpi-card bg-gradient-to-br ${c.color} border ${c.border} p-4">
+      <div class="flex items-start justify-between mb-3">
+        <span class="text-xs text-slate-400 font-medium leading-tight">${c.label}</span>
+        <span class="${c.tc} text-lg font-bold leading-none opacity-70">${c.icon}</span>
+      </div>
+      <div class="${c.tc} mono font-medium text-sm sm:text-base leading-tight break-all">${c.val}</div>
+    </div>
+  `).join('');
+}
+
+// ─────────────────────────────────────────────────────
+//  CHARTS
+// ─────────────────────────────────────────────────────
+let cashFlowCh, programCh, currencyCh;
+
+function getChartDefaults() {
+  const dark = document.documentElement.classList.contains('dark');
+  return {
+    gridColor: dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.07)',
+    textColor: dark ? '#94a3b8' : '#475569',
+    tooltipBg: dark ? 'rgba(10,15,30,0.95)' : 'rgba(255,255,255,0.95)',
+  };
+}
+
+function buildCashFlow(data) {
+  const birrOnly = data.filter(t => t.currency !== 'Cash USD');
+  const days = {};
+  birrOnly.forEach(t => {
+    if (!days[t.date]) days[t.date] = {inc:0, exp:0};
+    days[t.date].inc += t.income;
+    days[t.date].exp += t.expense;
+  });
+  const sorted = Object.keys(days).sort();
+  const labels = sorted.map(d => { const dt = new Date(d); return `${dt.getDate()} Jan`; });
+  return { labels, income: sorted.map(d=>days[d].inc), expense: sorted.map(d=>days[d].exp) };
+}
+
+function buildProgram(data) {
+  const ops = data.filter(t => !isInternal(t));
+  const map = {};
+  ops.forEach(t => { map[t.program] = (map[t.program]||0) + t.expense; });
+  return map;
+}
+
+function buildCurrency(data) {
+  const ops = data.filter(t => !isInternal(t) && t.currency !== 'Cash USD');
+  const map = {};
+  ops.forEach(t => { map[t.currency] = (map[t.currency]||0) + t.expense; });
+  return map;
+}
+
+function renderCharts(data) {
+  const cfg = getChartDefaults();
+  const cf = buildCashFlow(data);
+
+  // Cash Flow
+  if (cashFlowCh) cashFlowCh.destroy();
+  cashFlowCh = new Chart(document.getElementById('cashFlowChart'), {
+    type:'bar',
+    data: {
+      labels: cf.labels,
+      datasets: [
+        { label:'Income', data: cf.income, backgroundColor:'rgba(52,211,153,0.5)', borderColor:'#34d399', borderWidth:1.5, borderRadius:4 },
+        { label:'Expense', data: cf.expense, backgroundColor:'rgba(248,113,113,0.5)', borderColor:'#f87171', borderWidth:1.5, borderRadius:4 },
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{display:false}, tooltip:{callbacks:{label:c=>' ETB '+c.raw.toLocaleString('id-ID',{maximumFractionDigits:0})}} },
+      scales: {
+        x:{grid:{color:cfg.gridColor}, ticks:{color:cfg.textColor, font:{size:10}, maxRotation:45}},
+        y:{grid:{color:cfg.gridColor}, ticks:{color:cfg.textColor, font:{size:10}, callback:v=>'ETB '+v.toLocaleString('id-ID',{notation:'compact'})}}
+      }
+    }
+  });
+
+  // Program Doughnut
+  const pm = buildProgram(data);
+  const pKeys = Object.keys(pm).filter(k=>pm[k]>0);
+  if (programCh) programCh.destroy();
+  programCh = new Chart(document.getElementById('programChart'), {
+    type:'doughnut',
+    data:{
+      labels:pKeys,
+      datasets:[{data:pKeys.map(k=>pm[k]), backgroundColor:pKeys.map(k=>programColors[k]||'#6b7280'), borderWidth:0, hoverOffset:8}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,cutout:'70%',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ETB ${c.raw.toLocaleString('id-ID',{maximumFractionDigits:0})}`}}}}
+  });
+  const pTotal = pKeys.reduce((s,k)=>s+pm[k],0);
+  document.getElementById('programLegend').innerHTML = pKeys.map(k=>`
+    <div class="flex items-center justify-between text-xs">
+      <div class="flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full flex-shrink-0" style="background:${programColors[k]||'#6b7280'}"></span>
+        <span class="text-slate-300">${k}</span>
+      </div>
+      <span class="text-slate-400 mono">${((pm[k]/pTotal)*100).toFixed(1)}%</span>
+    </div>
+  `).join('');
+
+  // Currency Pie
+  const cm = buildCurrency(data);
+  const cKeys = Object.keys(cm);
+  const currColors = {'Cash Birr':'#3b82f6','Telebirr':'#06b6d4','Cash USD':'#a855f7'};
+  if (currencyCh) currencyCh.destroy();
+  currencyCh = new Chart(document.getElementById('currencyChart'), {
+    type:'pie',
+    data:{
+      labels:cKeys,
+      datasets:[{data:cKeys.map(k=>cm[k]), backgroundColor:cKeys.map(k=>currColors[k]||'#6b7280'), borderWidth:0, hoverOffset:8}]
+    },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` ETB ${c.raw.toLocaleString('id-ID',{maximumFractionDigits:0})}`}}}}
+  });
+  const cTotal = cKeys.reduce((s,k)=>s+cm[k],0);
+  document.getElementById('currencyLegend').innerHTML = cKeys.map(k=>`
+    <div class="flex items-center justify-between text-xs">
+      <div class="flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full flex-shrink-0" style="background:${currColors[k]||'#6b7280'}"></span>
+        <span class="text-slate-300">${k}</span>
+      </div>
+      <span class="text-slate-400 mono">${((cm[k]/cTotal)*100).toFixed(1)}%</span>
+    </div>
+  `).join('');
+}
+
+// ─────────────────────────────────────────────────────
+//  TOP 5 CATEGORIES
+// ─────────────────────────────────────────────────────
+function renderTop5(data) {
+  const ops = data.filter(t => !isInternal(t));
+  const map = {};
+  ops.forEach(t => { map[t.output] = (map[t.output]||0) + t.expense; });
+  const sorted = Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const max = sorted[0]?.[1] || 1;
+  const colors = ['#3b82f6','#a855f7','#f59e0b','#10b981','#06b6d4'];
+  document.getElementById('top5List').innerHTML = sorted.map(([k,v],i)=>`
+    <div>
+      <div class="flex justify-between text-xs mb-1">
+        <span class="text-slate-300 truncate pr-2" style="max-width:200px">${k.split('.')[0]}</span>
+        <span class="mono text-slate-400 flex-shrink-0">${fmtBirr(v)}</span>
+      </div>
+      <div class="prog-bar"><div class="prog-fill" style="width:${(v/max*100).toFixed(1)}%;background:${colors[i]}"></div></div>
+    </div>
+  `).join('');
+}
+
+// ─────────────────────────────────────────────────────
+//  QUICK STATS
+// ─────────────────────────────────────────────────────
+function renderQuickStats(data) {
+  const ops = data.filter(t => !isInternal(t) && t.currency !== 'Cash USD');
+  const days = {};
+  ops.forEach(t => { days[t.date] = (days[t.date]||0) + t.expense; });
+  const dayEntries = Object.entries(days);
+  const maxDay = dayEntries.sort((a,b)=>b[1]-a[1])[0];
+  const activeDays = dayEntries.length;
+  const totalExp = ops.reduce((s,t)=>s+t.expense,0);
+  const avgDaily = activeDays ? totalExp/activeDays : 0;
+  const opCount = ops.filter(t=>t.expense>0).length;
+  const avgTx = opCount ? totalExp/opCount : 0;
+
+  const stats = [
+    { label:'Highest Spending Day', val: maxDay ? `${new Date(maxDay[0]).toLocaleDateString('id-ID',{day:'numeric',month:'short'})} — ${fmtBirr(maxDay[1])}` : '-' },
+    { label:'Avg Daily Expense', val: fmtBirr(avgDaily) },
+    { label:'Avg per Transaction', val: fmtBirr(avgTx) },
+    { label:'Active Spending Days', val: activeDays + ' days' },
+    { label:'Operational Transactions', val: opCount.toLocaleString() },
+  ];
+  document.getElementById('quickStats').innerHTML = stats.map(s=>`
+    <div class="flex items-center justify-between py-2 border-b border-white/5">
+      <span class="text-xs text-slate-400">${s.label}</span>
+      <span class="text-xs font-medium text-slate-200 mono text-right ml-2">${s.val}</span>
+    </div>
+  `).join('');
+}
+
+// ─────────────────────────────────────────────────────
+//  TOP 10 LARGEST
+// ─────────────────────────────────────────────────────
+function renderTop10(data) {
+  const top = [...data].filter(t=>t.expense>0).sort((a,b)=>b.expense-a.expense).slice(0,10);
+  const colors = {EBA:'text-blue-400',AEH:'text-purple-400',AEC:'text-amber-400',QAA:'text-emerald-400',PNBP:'text-cyan-400'};
+  document.getElementById('top10Body').innerHTML = top.map((t,i)=>`
+    <tr class="tbl-row border-b border-white/5">
+      <td class="py-2 px-3 text-slate-400">${new Date(t.date).toLocaleDateString('id-ID',{day:'2-digit',month:'short'})}</td>
+      <td class="py-2 px-3"><span class="badge" style="background:${programColors[t.program]}22;color:${programColors[t.program]}">${t.program}</span></td>
+      <td class="py-2 px-3 text-slate-400">${t.currency}</td>
+      <td class="py-2 px-3 text-right mono font-medium text-rose-400">${fmtNum(t.expense, t.currency)}</td>
+      <td class="py-2 px-3 text-slate-400 truncate" style="max-width:250px">${t.desc}</td>
+    </tr>
+  `).join('');
+}
+
+// ─────────────────────────────────────────────────────
+//  TRANSACTION TABLE
+// ─────────────────────────────────────────────────────
+function filterTable() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  const prog = document.getElementById('progFilter').value;
+  const curr = document.getElementById('currFilter').value;
+
+  filteredRows = activeData.filter(t => {
+    const matchQ = !q || [t.date,t.program,t.output,t.currency,t.desc].some(v=>String(v).toLowerCase().includes(q));
+    const matchP = !prog || t.program === prog;
+    const matchC = !curr || t.currency === curr;
+    return matchQ && matchP && matchC;
+  });
+  sortRows();
+  currentPage = 1;
+  renderTable();
+}
+
+function sortBy(field) {
+  if (sortField === field) sortDir *= -1; else { sortField = field; sortDir = 1; }
+  sortRows();
+  renderTable();
+}
+
+function sortRows() {
+  filteredRows.sort((a,b) => {
+    let av = a[sortField==='income'?'income':sortField==='expense'?'expense':'date'];
+    let bv = b[sortField==='income'?'income':sortField==='expense'?'expense':'date'];
+    if (typeof av === 'string') return av.localeCompare(bv) * sortDir;
+    return (av - bv) * sortDir;
+  });
+}
+
+function renderTable() {
+  const start = (currentPage-1) * PAGE_SIZE;
+  const slice = filteredRows.slice(start, start + PAGE_SIZE);
+  document.getElementById('txCount').textContent = filteredRows.length;
+  document.getElementById('txBody').innerHTML = slice.map(t => {
+    const internal = isInternal(t);
+    return `<tr class="tbl-row border-b border-white/5 ${internal?'opacity-60':''}">
+      <td class="py-2 px-3 text-xs text-slate-300 whitespace-nowrap">${new Date(t.date).toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'2-digit'})}</td>
+      <td class="py-2 px-3"><span class="badge" style="background:${programColors[t.program]||'#6b7280'}22;color:${programColors[t.program]||'#94a3b8'}">${t.program}</span></td>
+      <td class="py-2 px-3 text-xs text-slate-400 hidden lg:table-cell truncate" style="max-width:180px">${t.output}</td>
+      <td class="py-2 px-3 text-xs text-slate-400 whitespace-nowrap">${t.currency}</td>
+      <td class="py-2 px-3 text-right mono text-xs ${t.income?'text-emerald-400':'text-slate-600'}">${t.income?fmtNum(t.income,t.currency):'—'}</td>
+      <td class="py-2 px-3 text-right mono text-xs ${t.expense?'text-rose-400':'text-slate-600'}">${t.expense?fmtNum(t.expense,t.currency):'—'}</td>
+      <td class="py-2 px-3 text-xs text-slate-400 hidden md:table-cell truncate" style="max-width:220px" title="${t.desc}">${t.desc}</td>
+    </tr>`;
+  }).join('');
+
+  // Pagination
+  const totalPages = Math.ceil(filteredRows.length / PAGE_SIZE);
+  const pInfo = document.getElementById('paginInfo');
+  pInfo.textContent = `Showing ${Math.min(start+1,filteredRows.length)}–${Math.min(start+PAGE_SIZE,filteredRows.length)} of ${filteredRows.length}`;
+  const btns = document.getElementById('paginBtns');
+  btns.innerHTML = '';
+  const addBtn = (label, page, disabled=false) => {
+    const b = document.createElement('button');
+    b.className = `page-btn${page===currentPage?' active':''} ${disabled?'opacity-30 cursor-default':''}`;
+    b.textContent = label;
+    if (!disabled) b.onclick = () => { currentPage=page; renderTable(); };
+    btns.appendChild(b);
+  };
+  addBtn('«', 1, currentPage===1);
+  addBtn('‹', currentPage-1, currentPage===1);
+  const start_p = Math.max(1,currentPage-2), end_p = Math.min(totalPages,start_p+4);
+  for(let i=start_p;i<=end_p;i++) addBtn(i,i);
+  addBtn('›', currentPage+1, currentPage===totalPages||totalPages===0);
+  addBtn('»', totalPages, currentPage===totalPages||totalPages===0);
+}
+
+function populateFilters() {
+  const progs = [...new Set(transactions.map(t=>t.program))].sort();
+  const sel = document.getElementById('progFilter');
+  progs.forEach(p => {
+    const o = document.createElement('option');
+    o.value = p; o.textContent = `${p} — ${programLabels[p]||p}`;
+    sel.appendChild(o);
+  });
+}
+
+// ─────────────────────────────────────────────────────
+//  EXPORT CSV
+// ─────────────────────────────────────────────────────
+function exportCSV() {
+  const header = ['Date','Program','Output','Currency','Income','Expense','Description'];
+  const rows = filteredRows.map(t => [t.date,t.program,`"${t.output}"`,t.currency,t.income,t.expense,`"${t.desc}"`]);
+  const csv = [header,...rows].map(r=>r.join(',')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'KBRI_Transactions_Jan2026.csv';
+  a.click();
+}
+
+// ─────────────────────────────────────────────────────
+//  DATE FILTER
+// ─────────────────────────────────────────────────────
+function applyDateFilter() {
+  const from = document.getElementById('dateFrom').value;
+  const to   = document.getElementById('dateTo').value;
+  activeData = transactions.filter(t => t.date >= from && t.date <= to);
+  refreshAll();
+}
+function resetDateFilter() {
+  activeData = [...transactions];
+  document.getElementById('dateFrom').value = '2026-01-01';
+  document.getElementById('dateTo').value   = '2026-01-31';
+  refreshAll();
+}
+
+// ─────────────────────────────────────────────────────
+//  THEME TOGGLE
+// ─────────────────────────────────────────────────────
+function toggleTheme() {
+  document.documentElement.classList.toggle('dark');
+  const dark = document.documentElement.classList.contains('dark');
+  document.getElementById('sunIcon').classList.toggle('hidden', !dark);
+  document.getElementById('moonIcon').classList.toggle('hidden', dark);
+  document.body.style.background = dark ? '#0a0f1e' : '#f0f4ff';
+  document.body.style.color      = dark ? '#e2e8f0' : '#0f172a';
+  renderCharts(activeData);
+}
+
+// ─────────────────────────────────────────────────────
+//  PRINT / PDF
+// ─────────────────────────────────────────────────────
+function printReport() { window.print(); }
+function downloadPDF()  { window.print(); }
+
+// ─────────────────────────────────────────────────────
+//  REFRESH ALL
+// ─────────────────────────────────────────────────────
+function refreshAll() {
+  renderKPIs(activeData);
+  renderCharts(activeData);
+  renderTop5(activeData);
+  renderQuickStats(activeData);
+  renderTop10(activeData);
+  filteredRows = [...activeData];
+  filterTable();
+}
+
+// ─────────────────────────────────────────────────────
+//  INIT
+// ─────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  populateFilters();
+  activeData = [...transactions];
+  filteredRows = [...activeData];
+  refreshAll();
+});
+</script>
+
+</body>
+</html>
